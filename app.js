@@ -334,7 +334,7 @@ const euro = (amount) => new Intl.NumberFormat("fr-FR", {
 function renderProducts() {
   if (!productGrid) return;
 
-  const query = searchInput.value.trim().toLocaleLowerCase("fr");
+  const query = searchInput?.value.trim().toLocaleLowerCase("fr") ?? "";
   let visibleProducts = products.filter((product) => {
     const matchesCategory = activeFilter === "Tout"
       || (activeFilter === "Favoris" ? favorites.has(product.id) : product.category === activeFilter);
@@ -818,10 +818,13 @@ cartItems.addEventListener("click", (event) => {
   renderCart();
 });
 
-document.querySelector("#open-cart").addEventListener("click", () => setCartOpen(true));
-document.querySelector("#close-cart").addEventListener("click", () => setCartOpen(false));
+document.querySelector("#open-cart")?.addEventListener("click", () => setCartOpen(true));
+document.querySelector("#close-cart")?.addEventListener("click", () => setCartOpen(false));
 document.querySelector("#open-tracking").addEventListener("click", () => setTrackingOpen(true));
 document.querySelector("#close-tracking").addEventListener("click", () => setTrackingOpen(false));
+document.querySelector("#open-account").addEventListener("click", () => {
+  showToast("La création et la connexion au compte seront bientôt disponibles.");
+});
 cartBackdrop.addEventListener("click", () => {
   if (trackingDrawer.classList.contains("open")) setTrackingOpen(false);
   else setCartOpen(false);
@@ -983,7 +986,7 @@ document.querySelector(".detail-tabs").addEventListener("click", (event) => {
   document.querySelector("#detail-tab-panel").textContent = panelContent[tab.dataset.detailTab];
 });
 
-searchInput.addEventListener("input", () => {
+searchInput?.addEventListener("input", () => {
   productLimit = productPageSize;
   renderProducts();
 });
