@@ -435,10 +435,14 @@ function renderCart() {
     return total + product.price * count;
   }, 0);
 
-  document.querySelector("#cart-count").textContent = quantity;
-  document.querySelector("#drawer-count").textContent = `(${quantity})`;
-  document.querySelector("#cart-subtotal").textContent = euro(subtotal);
-  document.querySelector("#checkout-button").disabled = quantity === 0;
+  const cartCount = document.querySelector("#cart-count");
+  const drawerCount = document.querySelector("#drawer-count");
+  const cartSubtotal = document.querySelector("#cart-subtotal");
+  const checkoutButton = document.querySelector("#checkout-button");
+  if (cartCount) cartCount.textContent = quantity;
+  if (drawerCount) drawerCount.textContent = `(${quantity})`;
+  if (cartSubtotal) cartSubtotal.textContent = euro(subtotal);
+  if (checkoutButton) checkoutButton.disabled = quantity === 0;
   cartEmpty.hidden = quantity !== 0;
   cartItems.hidden = quantity === 0;
   cartItems.innerHTML = entries.map(([key, count]) => {
