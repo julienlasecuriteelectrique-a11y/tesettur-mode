@@ -291,7 +291,7 @@ function readFavorites() {
   }
 }
 
-const favorites = readFavorites();
+const favorites = new Set();
 const productGrid = document.querySelector("#product-grid");
 const searchInput = document.querySelector("#search-input");
 const emptyResults = document.querySelector("#empty-results");
@@ -325,11 +325,36 @@ let imageSlideshowTimer;
 let imageSwipeStart = null;
 let guideTab = "measurements";
 let checkoutStage = 1;
+let catalogStatus = "";
 
 const euro = (amount) => new Intl.NumberFormat("fr-FR", {
   style: "currency",
   currency: "EUR"
 }).format(amount);
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, (character) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  })[character]);
+}
+
+function safeProductImage(value) {
+  if (typeof value !== "string") return "";
+  try {
+    const url = new URL(value, window.location.href);
+    return ["https:", "http:", "file:"].includes(url.protocol) ? url.href : "";
+  } catch {
+    return "";
+  }
+}
+
+function safeProductColor(value, fallback) {
+  return typeof value === "string" && /^#[\da-f]{6}$/i.test(value) ? value : fallback;
+}
 
 function renderProducts() {
   if (!productGrid) return;
@@ -361,18 +386,18 @@ function renderProducts() {
   const displayedProducts = visibleProducts.slice(0, productLimit);
   productGrid.innerHTML = displayedProducts.map((product) => `
     <article class="product-card">
-      <div class="product-visual${product.image ? " has-image" : ""}${product.imageFit === "contain" ? " image-contain" : ""}" style="--product-color:${product.color};--product-bg:${product.background};--skin:${product.skin}">
-        ${product.image ? `<button class="product-image-trigger" type="button" data-product="${product.id}" aria-label="Voir la fiche de ${product.name}"><img class="product-photo" src="${product.image}" alt="" loading="lazy"></button>` : ""}
-        <span class="product-label">${product.label}</span>
-        <button class="favorite-toggle" type="button" data-favorite="${product.id}" aria-label="${favorites.has(product.id) ? "Retirer" : "Ajouter"} ${product.name} des favoris" aria-pressed="${favorites.has(product.id)}">
+      <div class="product-visual${product.image ? " has-image" : ""}${product.imageFit === "contain" ? " image-contain" : ""}" style="--product-color:${safeProductColor(product.color, "#342c2b")};--product-bg:${safeProductColor(product.background, "#eee4d7")};--skin:${safeProductColor(product.skin, "#bb9277")}">
+        ${product.image ? `<button class="product-image-trigger" type="button" data-product="${product.id}" aria-label="Voir la fiche de ${escapeHtml(product.name)}"><img class="product-photo" src="${escapeHtml(safeProductImage(product.image))}" alt="" loading="lazy"></button>` : ""}
+        <span class="product-label">${escapeHtml(product.label)}</span>
+        <button class="favorite-toggle" type="button" data-favorite="${product.id}" aria-label="${favorites.has(product.id) ? "Retirer" : "Ajouter"} ${escapeHtml(product.name)} des favoris" aria-pressed="${favorites.has(product.id)}">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8l1.1 1.1L12 21l7.8-7.5 1.1-1.1a5.5 5.5 0 0 0-.1-7.8Z"/></svg>
         </button>
       </div>
       <div class="product-info">
-        <div><h3><button class="product-title-trigger" type="button" data-product="${product.id}">${product.name}</button></h3><p class="product-category">${product.displayCategory ?? product.category}</p></div>
+        <div><h3><button class="product-title-trigger" type="button" data-product="${product.id}">${escapeHtml(product.name)}</button></h3><p class="product-category">${escapeHtml(product.displayCategory ?? product.category)}</p></div>
         <p class="product-price">${euro(product.price)}</p>
       </div>
-      ${product.stockPreview ? `<div class="product-availability"><p>Tailles : ${product.sizes.join(", ")}</p><p><span class="stock-dot" aria-hidden="true"></span>Stock à confirmer</p></div>` : ""}
+      ${product.stockPreview ? `<div class="product-availability"><p>Tailles : ${product.sizes.map(escapeHtml).join(", ")}</p><p><span class="stock-dot" aria-hidden="true"></span>Stock à confirmer</p></div>` : ""}
       <button class="add-button" type="button" data-product="${product.id}"><span>Choisir les options</span><span aria-hidden="true">↗</span></button>
     </article>
   `).join("");
@@ -386,6 +411,10 @@ function renderProducts() {
   emptyResults.textContent = activeFilter === "Favoris" && favorites.size === 0
     ? "Vous n’avez pas encore d’article favori."
     : "Aucun article ne correspond à votre recherche.";
+  if (catalogStatus) {
+    emptyResults.hidden = false;
+    emptyResults.textContent = catalogStatus;
+  }
 }
 
 function toggleFavorite(productId) {
@@ -418,9 +447,9 @@ function renderRecommendations(product) {
   const container = document.querySelector("#related-products");
   container.parentElement.hidden = relatedProducts.length === 0;
   container.innerHTML = relatedProducts.map((relatedProduct) => `
-    <button class="related-product" type="button" data-related-product="${relatedProduct.id}" aria-label="Voir ${relatedProduct.name}">
-      <img src="${relatedProduct.image}" alt="" loading="lazy">
-      <span class="related-product-name">${relatedProduct.name}</span>
+    <button class="related-product" type="button" data-related-product="${relatedProduct.id}" aria-label="Voir ${escapeHtml(relatedProduct.name)}">
+      <img src="${escapeHtml(safeProductImage(relatedProduct.image))}" alt="" loading="lazy">
+      <span class="related-product-name">${escapeHtml(relatedProduct.name)}</span>
       <span class="related-product-price">${euro(relatedProduct.price)}</span>
     </button>
   `).join("");
@@ -432,7 +461,7 @@ function renderCart() {
   const subtotal = entries.reduce((total, [key, count]) => {
     const productId = Number(key.split("|")[0]);
     const product = products.find((item) => item.id === productId);
-    return total + product.price * count;
+    return total + (product ? product.price * count : 0);
   }, 0);
 
   const cartCount = document.querySelector("#cart-count");
@@ -448,24 +477,25 @@ function renderCart() {
   cartItems.innerHTML = entries.map(([key, count]) => {
     const [productId, colorId, size] = key.split("|");
     const product = products.find((item) => item.id === Number(productId));
+    if (!product) return "";
     const selectedVariant = product.colors?.find((variant) => variant.id === colorId);
-    const colorDescription = selectedVariant ? `<p class="cart-product-size">Couleur : ${selectedVariant.name}</p>` : "";
-    const sizeDescription = size === "Taille unique" ? "" : `<p class="cart-product-size">Taille : ${size}</p>`;
+    const colorDescription = selectedVariant ? `<p class="cart-product-size">Couleur : ${escapeHtml(selectedVariant.name)}</p>` : "";
+    const sizeDescription = size === "Taille unique" ? "" : `<p class="cart-product-size">Taille : ${escapeHtml(size)}</p>`;
     return `
       <article class="cart-row">
-        <div class="cart-thumb" style="--product-bg:${product.background}" aria-hidden="true"><img src="${product.image}" alt=""></div>
+        <div class="cart-thumb" style="--product-bg:${safeProductColor(product.background, "#eee4d7")}" aria-hidden="true"><img src="${escapeHtml(safeProductImage(product.image))}" alt=""></div>
         <div>
-          <h3 class="cart-product-name">${product.name}</h3>
+          <h3 class="cart-product-name">${escapeHtml(product.name)}</h3>
           <p class="cart-product-price">${euro(product.price)}</p>
           ${colorDescription}
           ${sizeDescription}
-          <div class="quantity-control" aria-label="Quantité de ${product.name}${selectedVariant ? `, couleur ${selectedVariant.name}` : ""}${size === "Taille unique" ? "" : `, taille ${size}`}">
-            <button type="button" data-quantity="${key}" data-change="-1" aria-label="Retirer un ${product.name}">−</button>
+          <div class="quantity-control" aria-label="Quantité de ${escapeHtml(product.name)}${selectedVariant ? `, couleur ${escapeHtml(selectedVariant.name)}` : ""}${size === "Taille unique" ? "" : `, taille ${escapeHtml(size)}`}">
+            <button type="button" data-quantity="${escapeHtml(key)}" data-change="-1" aria-label="Retirer un ${escapeHtml(product.name)}">−</button>
             <span>${count}</span>
-            <button type="button" data-quantity="${key}" data-change="1" aria-label="Ajouter un ${product.name}">+</button>
+            <button type="button" data-quantity="${escapeHtml(key)}" data-change="1" aria-label="Ajouter un ${escapeHtml(product.name)}">+</button>
           </div>
         </div>
-        <button class="remove-item" type="button" data-remove="${key}" aria-label="Supprimer ${product.name}">×</button>
+        <button class="remove-item" type="button" data-remove="${escapeHtml(key)}" aria-label="Supprimer ${escapeHtml(product.name)}">×</button>
       </article>
     `;
   }).join("");
@@ -517,7 +547,7 @@ function restoreCart() {
     const parts = key.split("|");
     const [id, color, size] = parts;
     const product = products.find((item) => String(item.id) === id);
-    const sizes = product?.sizes ?? (product && !oneSizeCategories.has(product.category) ? clothingSizes : ["Taille unique"]);
+    const sizes = product?.sizes?.length ? product.sizes : (product?.sizes || oneSizeCategories.has(product?.category) ? ["Taille unique"] : clothingSizes);
     const validColor = product?.colors?.length
       ? product.colors.some((variant) => variant.id === color)
       : color === "";
@@ -566,7 +596,7 @@ function renderCheckoutSummary() {
     const selectedVariant = product.colors?.find((variant) => variant.id === colorId);
     const sizeDescription = size === "Taille unique" ? "Taille unique" : `Taille ${size}`;
     const variantDescription = selectedVariant ? `Couleur ${selectedVariant.name} · ` : "";
-    return `<div class="checkout-summary-row"><div><strong>${product.name}</strong><span>${variantDescription}${sizeDescription} · quantité ${count}</span></div><strong>${euro(product.price * count)}</strong></div>`;
+    return `<div class="checkout-summary-row"><div><strong>${escapeHtml(product.name)}</strong><span>${escapeHtml(variantDescription)}${escapeHtml(sizeDescription)} · quantité ${count}</span></div><strong>${euro(product.price * count)}</strong></div>`;
   }).join("");
   document.querySelector("#checkout-subtotal").textContent = euro(total);
 }
@@ -664,11 +694,11 @@ function openProductDetail(productId, trigger) {
   const hasColors = Boolean(product.colors?.length);
   colorPicker.hidden = !hasColors;
   colorOptions.innerHTML = hasColors ? product.colors.map((variant) => `
-    <button class="color-swatch" type="button" data-color="${variant.id}" style="--swatch-color:${variant.hex}" aria-label="${variant.name}" title="${variant.name}" aria-pressed="false"><span class="sr-only">${variant.name}</span></button>
+    <button class="color-swatch" type="button" data-color="${escapeHtml(variant.id)}" style="--swatch-color:${safeProductColor(variant.hex, "#342c2b")}" aria-label="${escapeHtml(variant.name)}" title="${escapeHtml(variant.name)}" aria-pressed="false"><span class="sr-only">${escapeHtml(variant.name)}</span></button>
   `).join("") : "";
   colorSelection.textContent = hasColors ? "Choisissez une couleur" : "";
   sizePicker.hidden = !hasSizes;
-  sizeList.innerHTML = hasSizes ? (product.sizes ?? clothingSizes).map((size) => `<button class="size-option" type="button" data-size="${size}" aria-pressed="false"${hasColors ? " disabled" : ""}>${size}</button>`).join("") : "";
+  sizeList.innerHTML = hasSizes ? (product.sizes ?? clothingSizes).map((size) => `<button class="size-option" type="button" data-size="${escapeHtml(size)}" aria-pressed="false"${hasColors ? " disabled" : ""}>${escapeHtml(size)}</button>`).join("") : "";
   document.querySelector("#size-availability").textContent = hasColors
     ? "Choisissez une couleur puis une taille."
     : "Disponibilité à confirmer auprès de la boutique.";
@@ -678,7 +708,7 @@ function openProductDetail(productId, trigger) {
     tab.setAttribute("aria-selected", String(selected));
     tab.tabIndex = selected ? 0 : -1;
   });
-  document.querySelector("#detail-tab-panel").textContent = `${product.displayCategory ?? product.category} sélectionné(e) par Tesettür Mode.`;
+  document.querySelector("#detail-tab-panel").textContent = product.description || `${product.displayCategory ?? product.category} sélectionné(e) par Tesettür Mode.`;
   updateDetailFavorite();
   renderRecommendations(product);
   document.querySelector(".detail-copy").scrollTop = 0;
@@ -983,7 +1013,7 @@ document.querySelector(".detail-tabs").addEventListener("click", (event) => {
     item.tabIndex = selected ? 0 : -1;
   });
   const panelContent = {
-    description: `${selectedProduct.displayCategory ?? selectedProduct.category} sélectionné(e) par Tesettür Mode.`,
+    description: selectedProduct.description || `${selectedProduct.displayCategory ?? selectedProduct.category} sélectionné(e) par Tesettür Mode.`,
     details: "Les détails de composition et d’entretien sont à confirmer auprès de la boutique.",
     availability: "La disponibilité des tailles peut varier. Contactez la boutique pour vérifier ce modèle."
   };
@@ -1083,6 +1113,66 @@ document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !chatPanel.hidden) setChatOpen(false);
 });
 document.querySelector("#year").textContent = new Date().getFullYear();
-renderProducts();
-restoreCart();
-renderCart();
+
+async function loadSupabaseCatalog() {
+  const config = window.STORE_SUPABASE_CONFIG;
+  if (!config?.catalogEnabled) return;
+  if (!window.supabase?.createClient || !config.url || !config.publishableKey) {
+    throw new Error("La connexion Supabase n’est pas configurée.");
+  }
+
+  const client = window.supabase.createClient(config.url, config.publishableKey);
+  const { data, error } = await client.from("products")
+    .select("id,name,category,price,sizes,images,description,image_fit,label,color,background,skin,stock_preview")
+    .eq("is_published", true)
+    .order("id");
+  if (error) throw error;
+  if (!Array.isArray(data)) throw new Error("La réponse du catalogue est invalide.");
+
+  const onlineProducts = data.map((row) => {
+    const id = Number(row.id);
+    if (!Number.isSafeInteger(id)) throw new Error("Un identifiant d’article est invalide.");
+    const images = Array.isArray(row.images) ? row.images.filter((image) => safeProductImage(image)) : [];
+    return {
+      id,
+      name: row.name,
+      category: row.category,
+      price: Number(row.price),
+      sizes: Array.isArray(row.sizes) ? row.sizes : [],
+      images,
+      image: images[0] ?? "",
+      imageFit: row.image_fit,
+      label: row.label,
+      color: safeProductColor(row.color, "#342c2b"),
+      background: safeProductColor(row.background, "#eee4d7"),
+      skin: safeProductColor(row.skin, "#bb9277"),
+      stockPreview: row.stock_preview,
+      description: row.description
+    };
+  });
+
+  products.splice(0, products.length, ...onlineProducts);
+}
+
+async function initializeCatalog() {
+  const onlineCatalog = Boolean(window.STORE_SUPABASE_CONFIG?.catalogEnabled);
+  if (onlineCatalog) {
+    products.length = 0;
+    catalogStatus = "Chargement du catalogue…";
+    renderProducts();
+    renderCart();
+  }
+  try {
+    await loadSupabaseCatalog();
+    catalogStatus = "";
+    readFavorites().forEach((id) => favorites.add(id));
+    restoreCart();
+  } catch (error) {
+    console.error("Le catalogue Supabase n’a pas pu être chargé.", error);
+    catalogStatus = "Le catalogue est indisponible. Veuillez réessayer plus tard.";
+  }
+  renderProducts();
+  renderCart();
+}
+
+initializeCatalog();
