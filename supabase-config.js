@@ -3,5 +3,6 @@ window.STORE_SUPABASE_CONFIG = {
   publishableKey: "sb_publishable_-OK5tIvofjSl3VcIdZoDQA_rD7DIahD",
   catalogEnabled: true,
   ordersEnabled: false,
-  inventoryEnabled: true
+  inventoryEnabled: true,
+  customerAccountsEnabled: false
 };

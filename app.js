@@ -864,9 +864,6 @@ document.querySelector("#open-cart")?.addEventListener("click", () => setCartOpe
 document.querySelector("#close-cart")?.addEventListener("click", () => setCartOpen(false));
 document.querySelector("#open-tracking").addEventListener("click", () => setTrackingOpen(true));
 document.querySelector("#close-tracking").addEventListener("click", () => setTrackingOpen(false));
-document.querySelector("#open-account").addEventListener("click", () => {
-  showToast("La création et la connexion au compte seront bientôt disponibles.");
-});
 cartBackdrop.addEventListener("click", () => {
   if (trackingDrawer.classList.contains("open")) setTrackingOpen(false);
   else setCartOpen(false);

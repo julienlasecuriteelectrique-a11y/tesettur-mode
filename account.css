@@ -1,0 +1,11 @@
+.account-back, footer a { color: inherit; }
+.account-back { color: var(--muted); font-size: 12px; }
+.account-card { width: min(440px, 100%); margin: 64px auto; }
+.account-card > p:not(.eyebrow), .account-dashboard p { color: var(--muted); font-size: 13px; line-height: 1.6; }
+.account-card .notice, .account-dashboard .notice { color: #8a3434; }
+.account-secondary { margin-top: 10px; }
+.account-link { justify-self: center; margin-top: 16px; border: 0; background: transparent; color: var(--ink); text-decoration: underline; font-size: 12px; }
+.account-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+@media (max-width: 700px) {
+  .account-layout { grid-template-columns: 1fr; }
+}

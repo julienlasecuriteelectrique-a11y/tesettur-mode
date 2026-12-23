@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="theme-color" content="#f8f6f1">
+    <title>Mon compte — Tesettür Mode</title>
+    <link rel="stylesheet" href="admin.css?v=orders-1">
+    <link rel="stylesheet" href="account.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script defer src="supabase-config.js?v=account-gated-1"></script>
+    <script defer src="orders.js"></script>
+    <script defer src="account.js?v=orders-1"></script>
+  </head>
+  <body>
+    <main class="admin-shell">
+      <header class="admin-header">
+        <a class="admin-brand" href="index.html">TESETTÜR <span>MODE</span></a>
+        <a class="account-back" href="index.html">Retour à la boutique</a>
+      </header>
+
+      <section class="admin-card account-card" id="auth-panel" aria-labelledby="account-title">
+        <p class="eyebrow">TESETTÜR MODE</p>
+        <h1 id="account-title">Mon compte</h1>
+        <p>Connectez-vous pour accéder à votre espace personnel ou à l’administration.</p>
+        <p class="notice" id="customer-accounts-pending">Les comptes clients ne sont pas encore ouverts. L’accès à l’administration reste disponible.</p>
+        <form id="auth-form">
+          <label for="auth-email">Adresse e-mail</label>
+          <input id="auth-email" type="email" autocomplete="email" required>
+          <label for="auth-password">Mot de passe</label>
+          <input id="auth-password" type="password" autocomplete="current-password" required>
+          <button class="button button-dark" id="login-button" type="submit">Se connecter</button>
+          <button class="button button-light account-secondary" id="signup-button" type="button" disabled>Créer un compte client</button>
+          <button class="account-link" id="forgot-password" type="button">Mot de passe oublié ?</button>
+        </form>
+        <p class="notice" id="auth-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="admin-card account-card" id="recovery-panel" aria-labelledby="recovery-title" hidden>
+        <p class="eyebrow">MON COMPTE</p>
+        <h1 id="recovery-title">Nouveau mot de passe</h1>
+        <form id="recovery-form">
+          <label for="new-password">Nouveau mot de passe</label>
+          <input id="new-password" type="password" autocomplete="new-password" minlength="8" required>
+          <button class="button button-dark" type="submit">Enregistrer le mot de passe</button>
+        </form>
+        <p class="notice" id="recovery-message" role="status" aria-live="polite"></p>
+      </section>
+
+      <section class="account-dashboard" id="customer-panel" hidden>
+        <div class="manager-heading">
+          <div>
+            <p class="eyebrow">ESPACE CLIENT</p>
+            <h1>Mon compte</h1>
+            <p id="account-email"></p>
+          </div>
+          <button class="button button-light" id="account-sign-out" type="button">Se déconnecter</button>
+        </div>
+        <p class="notice" id="account-message" role="status" aria-live="polite"></p>
+        <div class="account-layout">
+          <form class="admin-card" id="profile-form">
+            <h2>Mes informations</h2>
+            <p>Ces informations sont facultatives et pourront être modifiées.</p>
+            <label for="first-name">Prénom</label>
+            <input id="first-name" maxlength="100" autocomplete="given-name">
+            <label for="last-name">Nom</label>
+            <input id="last-name" maxlength="100" autocomplete="family-name">
+            <label for="phone">Téléphone</label>
+            <input id="phone" type="tel" maxlength="40" autocomplete="tel">
+            <label for="address">Adresse</label>
+            <input id="address" maxlength="200" autocomplete="address-line1">
+            <label for="address-complement">Complément d’adresse</label>
+            <input id="address-complement" maxlength="200" autocomplete="address-line2">
+            <label for="postal-code">Code postal</label>
+            <input id="postal-code" maxlength="20" autocomplete="postal-code">
+            <label for="city">Ville</label>
+            <input id="city" maxlength="100" autocomplete="address-level2">
+            <label for="country">Pays</label>
+            <input id="country" maxlength="100" autocomplete="country-name">
+            <button class="button button-dark" id="save-profile" type="submit">Enregistrer mes informations</button>
+          </form>
+          <section class="admin-card" aria-labelledby="orders-title">
+            <div class="panel-heading">
+              <h2 id="orders-title">Mes commandes</h2>
+              <button class="button button-light" id="refresh-customer-orders" type="button" hidden>Actualiser</button>
+            </div>
+            <p id="customer-orders-message" role="status" aria-live="polite">Les commandes en ligne ne sont pas encore disponibles. Vous retrouverez leur suivi ici après la mise en service.</p>
+            <div class="order-list" id="customer-orders"></div>
+            <button class="button button-light order-more" id="more-customer-orders" type="button" hidden>Voir les commandes précédentes</button>
+          </section>
+        </div>
+      </section>
+      <footer>Tesettür Mode · <a href="informations.html">Informations légales et confidentialité</a></footer>
+    </main>
+  </body>
+</html>
