@@ -20,6 +20,7 @@ const order = {
   recipient_name: "<script>alert(1)</script>",
   phone: "0102030405",
   delivery_address: "1 rue de l'Été",
+  delivery_method: "home",
   tracking_carrier: "Transporteur",
   tracking_number: "<img src=x>",
   order_items: [{ product_name: "<robe>", size: "M", color: "", quantity: 1, unit_price: 20 }]
@@ -34,6 +35,13 @@ test("les commandes affichent le suivi sans injecter de HTML ni exposer les coor
   assert.doesNotMatch(customerHtml, /client@example\.test|<img src=x>/);
   assert.match(adminHtml, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
   assert.doesNotMatch(adminHtml, /<script>/);
+});
+
+test("l’administration distingue la livraison en point relais sans injecter de HTML", () => {
+  const html = orders.renderAdmin({ ...order, delivery_method: "pickup", pickup_carrier: "Relais", pickup_location_id: "<123>" });
+  assert.match(html, /Point relais · Relais · &lt;123&gt;/);
+  assert.throws(() => orders.renderAdmin({ ...order, delivery_method: "autre" }), /mode de livraison/);
+  assert.throws(() => orders.renderAdmin({ ...order, delivery_method: "pickup" }), /point relais/);
 });
 
 test("la pagination filtre le client et demande une page supplémentaire", async () => {
