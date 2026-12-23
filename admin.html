@@ -6,10 +6,12 @@
     <meta name="robots" content="noindex, nofollow">
     <meta name="theme-color" content="#f8f6f1">
     <title>Administration — Tesettür Mode</title>
-    <link rel="stylesheet" href="admin.css">
+    <link rel="stylesheet" href="admin.css?v=manual-sale-1">
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script defer src="supabase-config.js"></script>
-    <script defer src="admin.js"></script>
+    <script defer src="supabase-config.js?v=inventory-1"></script>
+    <script defer src="orders.js"></script>
+    <script defer src="inventory.js?v=manual-sale-1"></script>
+    <script defer src="admin.js?v=manual-sale-1"></script>
   </head>
   <body>
     <main class="admin-shell">
@@ -96,6 +98,28 @@
             </div>
           </form>
         </div>
+        <section class="admin-card order-management" aria-labelledby="stock-title">
+          <h2 id="stock-title">Stock par taille</h2>
+          <p>Les quantités ne réservent pas encore les articles et ne permettent pas de payer en ligne.</p>
+          <p id="inventory-message" role="status" aria-live="polite">La gestion du stock est en préparation.</p>
+          <form id="inventory-form" hidden>
+            <h3 id="inventory-product-name"></h3>
+            <p>Une case vide signifie que le stock n’est pas renseigné ; 0 indique une rupture.</p>
+            <p>Pour une vente manuelle, cliquez sur « Décompter une vente » à côté de la taille : une unité sera retirée après confirmation.</p>
+            <div id="inventory-fields"></div>
+            <button class="button button-dark" id="save-inventory" type="submit">Enregistrer le stock</button>
+          </form>
+        </section>
+        <section class="admin-card order-management" aria-labelledby="admin-orders-title">
+          <div class="panel-heading">
+            <h2 id="admin-orders-title">Commandes</h2>
+            <button class="button button-light" id="refresh-admin-orders" type="button" hidden>Actualiser</button>
+          </div>
+          <p>La modification du suivi n’envoie pas d’e-mail et ne déclenche aucun remboursement.</p>
+          <p id="admin-orders-message" role="status" aria-live="polite">La gestion des commandes est en préparation.</p>
+          <div class="order-list" id="admin-orders"></div>
+          <button class="button button-light order-more" id="more-admin-orders" type="button" hidden>Voir les commandes précédentes</button>
+        </section>
       </section>
       <footer>Tesettür Mode · Les articles et photos sont enregistrés dans Supabase.</footer>
     </main>

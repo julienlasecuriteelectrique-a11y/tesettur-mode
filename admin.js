@@ -9,8 +9,24 @@ const productList = document.querySelector("#managed-products");
 const currentImages = document.querySelector("#current-images");
 const saveButton = document.querySelector("#save-product");
 const deleteButton = document.querySelector("#delete-product");
+const adminOrders = document.querySelector("#admin-orders");
+const adminOrdersMessage = document.querySelector("#admin-orders-message");
+const moreAdminOrders = document.querySelector("#more-admin-orders");
+const refreshAdminOrders = document.querySelector("#refresh-admin-orders");
+const inventoryForm = document.querySelector("#inventory-form");
+const inventoryMessage = document.querySelector("#inventory-message");
+const inventoryFields = document.querySelector("#inventory-fields");
+const saveInventory = document.querySelector("#save-inventory");
 let client;
 let products = [];
+let orders = [];
+let ordersRevision = 0;
+let ordersLoading = false;
+let ordersSaving = false;
+let signedInUserId = null;
+let authRevision = 0;
+let inventoryRevision = 0;
+let selectedInventory = null;
 
 function setMessage(element, message) {
   element.textContent = message;
@@ -27,9 +43,50 @@ function escapeHtml(value) {
 }
 
 function setSignedIn(user) {
+  signedInUserId = user.id;
   loginPanel.hidden = true;
   managerPanel.hidden = false;
   document.querySelector("#signed-in-user").textContent = `Connecté : ${user.email}`;
+  resetInventory();
+}
+
+function resetInventory() {
+  inventoryRevision += 1;
+  selectedInventory = null;
+  inventoryForm.hidden = true;
+  inventoryFields.replaceChildren();
+  document.querySelector("#inventory-product-name").textContent = "";
+  saveInventory.disabled = false;
+  inventoryMessage.textContent = config?.inventoryEnabled
+    ? "Sélectionnez un article pour renseigner son stock."
+    : "La gestion du stock est en préparation.";
+}
+
+function setInventoryBusy(busy) {
+  saveInventory.disabled = busy;
+  inventoryFields.querySelectorAll("input, button").forEach((element) => { element.disabled = busy; });
+}
+
+async function openInventory(product) {
+  resetInventory();
+  if (!config?.inventoryEnabled) return;
+  const revision = inventoryRevision;
+  inventoryMessage.textContent = "Chargement du stock…";
+  try {
+    const sizes = window.StoreInventory.sizesFor(product);
+    const record = await window.StoreInventory.load(client, product.id);
+    if (revision !== inventoryRevision) return;
+    const rendered = window.StoreInventory.renderFields(sizes, record);
+    selectedInventory = { productId: product.id, sizes, record };
+    document.querySelector("#inventory-product-name").textContent = product.name;
+    inventoryFields.innerHTML = rendered.html;
+    inventoryForm.hidden = false;
+    inventoryMessage.textContent = rendered.removedSizes
+      ? "Certaines tailles ont été retirées ; leur stock sera supprimé à l’enregistrement."
+      : "";
+  } catch (error) {
+    if (revision === inventoryRevision) inventoryMessage.textContent = `Impossible de charger le stock : ${error.message}`;
+  }
 }
 
 function resetForm() {
@@ -40,6 +97,7 @@ function resetForm() {
   currentImages.replaceChildren();
   deleteButton.hidden = true;
   setMessage(managerMessage, "");
+  resetInventory();
 }
 
 function renderProducts() {
@@ -70,6 +128,7 @@ function editProduct(product) {
   ).join("");
   setMessage(managerMessage, "");
   document.querySelector("#product-name").focus();
+  void openInventory(product);
 }
 
 async function loadProducts() {
@@ -81,13 +140,67 @@ async function loadProducts() {
   renderProducts();
 }
 
+async function loadAdminOrders(append = false) {
+  if (!config?.ordersEnabled || ordersLoading || ordersSaving) return false;
+  const revision = ordersRevision;
+  ordersLoading = true;
+  moreAdminOrders.disabled = true;
+  refreshAdminOrders.disabled = true;
+  adminOrdersMessage.textContent = "Chargement des commandes…";
+  try {
+    const page = await window.StoreOrders.fetchPage(client, {
+      beforeId: append && orders.length ? orders[orders.length - 1].id : null
+    });
+    if (revision !== ordersRevision) return false;
+    const html = page.orders.map(window.StoreOrders.renderAdmin).join("");
+    if (append) {
+      orders.push(...page.orders);
+      adminOrders.insertAdjacentHTML("beforeend", html);
+    } else {
+      orders = page.orders;
+      adminOrders.innerHTML = html;
+    }
+    moreAdminOrders.hidden = !page.hasMore;
+    adminOrdersMessage.textContent = !orders.length ? "Aucune commande enregistrée." : "";
+    return true;
+  } catch (error) {
+    if (revision === ordersRevision) adminOrdersMessage.textContent = `Impossible de charger les commandes : ${error.message}`;
+    return false;
+  } finally {
+    if (revision === ordersRevision) {
+      ordersLoading = false;
+      moreAdminOrders.disabled = false;
+      refreshAdminOrders.disabled = false;
+    }
+  }
+}
+
+function startAdminOrders() {
+  if (!config?.ordersEnabled) return;
+  refreshAdminOrders.hidden = false;
+  void loadAdminOrders();
+}
+
+function clearAdminOrders() {
+  ordersRevision += 1;
+  orders = [];
+  ordersLoading = false;
+  ordersSaving = false;
+  adminOrders.replaceChildren();
+  moreAdminOrders.hidden = true;
+  refreshAdminOrders.hidden = true;
+  adminOrdersMessage.textContent = config?.ordersEnabled ? "" : "La gestion des commandes est en préparation.";
+}
+
 async function verifySession() {
+  const revision = authRevision;
   const { data, error } = await client.auth.getSession();
   if (error) throw error;
-  if (!data.session) return;
+  if (!data.session || revision !== authRevision) return;
 
   const { data: isAdmin, error: accessError } = await client.rpc("is_store_admin");
   if (accessError) throw accessError;
+  if (revision !== authRevision) return;
   if (!isAdmin) {
     await client.auth.signOut();
     setMessage(loginMessage, "Ce compte n’a pas l’autorisation d’administrer la boutique.");
@@ -95,6 +208,7 @@ async function verifySession() {
   }
 
   setSignedIn(data.session.user);
+  startAdminOrders();
   await loadProducts();
 }
 
@@ -103,6 +217,21 @@ if (!window.supabase?.createClient || !config?.url || !config?.publishableKey) {
   loginForm.querySelector("button").disabled = true;
 } else {
   client = window.supabase.createClient(config.url, config.publishableKey);
+  client.auth.onAuthStateChange((event, session) => {
+    if (event === "SIGNED_OUT" || (
+      event === "SIGNED_IN" && signedInUserId && session?.user?.id !== signedInUserId
+    )) {
+      authRevision += 1;
+      signedInUserId = null;
+      clearAdminOrders();
+      products = [];
+      productList.replaceChildren();
+      resetForm();
+      managerPanel.hidden = true;
+      loginPanel.hidden = false;
+      setMessage(loginMessage, "La session a changé. Veuillez vous reconnecter.");
+    }
+  });
   verifySession().catch((error) => {
     const message = `Connexion impossible : ${error.message}`;
     setMessage(managerPanel.hidden ? loginMessage : managerMessage, message);
@@ -121,13 +250,16 @@ loginForm.addEventListener("submit", async (event) => {
       password: document.querySelector("#login-password").value
     });
     if (error) throw error;
+    const revision = authRevision;
     const { data: isAdmin, error: accessError } = await client.rpc("is_store_admin");
     if (accessError) throw accessError;
+    if (revision !== authRevision) throw new Error("La session a changé. Veuillez vous reconnecter.");
     if (!isAdmin) {
       await client.auth.signOut();
       throw new Error("Ce compte n’a pas l’autorisation d’administrer la boutique.");
     }
     setSignedIn(data.user);
+    startAdminOrders();
     await loadProducts();
     resetForm();
   } catch (error) {
@@ -146,7 +278,125 @@ document.querySelector("#sign-out").addEventListener("click", async () => {
   }
   managerPanel.hidden = true;
   loginPanel.hidden = false;
+  signedInUserId = null;
+  clearAdminOrders();
   resetForm();
+});
+
+refreshAdminOrders.addEventListener("click", () => loadAdminOrders());
+moreAdminOrders.addEventListener("click", () => loadAdminOrders(true));
+inventoryForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!selectedInventory || saveInventory.disabled) return;
+  const revision = inventoryRevision;
+  const inventory = selectedInventory;
+  const inputs = inventoryFields.querySelectorAll("[data-stock-index]");
+  const quantities = Object.create(null);
+  if (inputs.length !== inventory.sizes.length) {
+    inventoryMessage.textContent = "Les tailles affichées sont invalides. Sélectionnez à nouveau l’article.";
+    return;
+  }
+  for (let index = 0; index < inventory.sizes.length; index += 1) {
+    const value = inputs[index].value.trim();
+    if (!value) continue;
+    if (!/^(0|[1-9]\d*)$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) > 1000000) {
+      inventoryMessage.textContent = "Indiquez un nombre entier entre 0 et 1 000 000, ou laissez la case vide.";
+      return;
+    }
+    quantities[inventory.sizes[index]] = Number(value);
+  }
+  setInventoryBusy(true);
+  inventoryMessage.textContent = "Enregistrement du stock…";
+  try {
+    const record = await window.StoreInventory.save(client, inventory.productId, quantities, inventory.record);
+    if (revision !== inventoryRevision) return;
+    inventory.record = record;
+    inventoryMessage.textContent = "Stock enregistré.";
+  } catch (error) {
+    if (revision === inventoryRevision) inventoryMessage.textContent = `Enregistrement non confirmé : ${error.message}`;
+  } finally {
+    if (revision === inventoryRevision) setInventoryBusy(false);
+  }
+});
+
+inventoryFields.addEventListener("click", async (event) => {
+  const button = event.target.closest("button[data-sell-index]");
+  if (!button || !selectedInventory || saveInventory.disabled) return;
+  const inventory = selectedInventory;
+  const revision = inventoryRevision;
+  const index = Number(button.dataset.sellIndex);
+  const inputs = [...inventoryFields.querySelectorAll("[data-stock-index]")];
+  let quantities;
+  try {
+    quantities = window.StoreInventory.quantitiesAfterSale(
+      inventory.sizes, inventory.record, inputs.map((input) => input.value), index
+    );
+  } catch (error) {
+    inventoryMessage.textContent = error.message;
+    return;
+  }
+  if (!window.confirm(`Décompter une vente en taille ${inventory.sizes[index]} ?`)) return;
+  setInventoryBusy(true);
+  inventoryMessage.textContent = "Décompte en cours…";
+  let confirmed = false;
+  try {
+    const record = await window.StoreInventory.save(client, inventory.productId, quantities, inventory.record);
+    if (revision !== inventoryRevision) return;
+    inventory.record = record;
+    inputs[index].value = String(record.quantities[inventory.sizes[index]]);
+    inventoryMessage.textContent = "Vente décomptée : le stock a diminué de 1.";
+    confirmed = true;
+  } catch (error) {
+    if (revision === inventoryRevision) {
+      inventoryMessage.textContent = `Décompte non confirmé : ${error.message} Sélectionnez à nouveau l’article avant de réessayer.`;
+    }
+  } finally {
+    if (revision === inventoryRevision && confirmed) setInventoryBusy(false);
+  }
+});
+
+adminOrders.addEventListener("submit", async (event) => {
+  const form = event.target.closest("form[data-order-id]");
+  if (!form) return;
+  event.preventDefault();
+  if (ordersLoading || ordersSaving) {
+    adminOrdersMessage.textContent = "Une opération sur les commandes est déjà en cours.";
+    return;
+  }
+  const order = orders.find((item) => String(item.id) === form.dataset.orderId);
+  if (!order) {
+    adminOrdersMessage.textContent = "Commande introuvable. Actualisez la liste.";
+    return;
+  }
+  const revision = ordersRevision;
+  const button = form.querySelector("button");
+  ordersSaving = true;
+  button.disabled = true;
+  adminOrdersMessage.textContent = "Enregistrement du suivi…";
+  let saved = false;
+  try {
+    await window.StoreOrders.updateFulfillment(client, order, {
+      status: form.elements.status.value,
+      tracking_carrier: form.elements.tracking_carrier.value,
+      tracking_number: form.elements.tracking_number.value
+    });
+    saved = true;
+  } catch (error) {
+    if (revision === ordersRevision) adminOrdersMessage.textContent = `Enregistrement non confirmé : ${error.message}`;
+  } finally {
+    if (revision === ordersRevision) {
+      ordersSaving = false;
+      button.disabled = false;
+    }
+  }
+  if (saved && revision === ordersRevision) {
+    const refreshed = await loadAdminOrders();
+    if (revision === ordersRevision) {
+      adminOrdersMessage.textContent = refreshed
+        ? "Suivi enregistré."
+        : `Suivi enregistré, mais la liste n’a pas pu être actualisée. ${adminOrdersMessage.textContent}`;
+    }
+  }
 });
 
 document.querySelector("#new-product").addEventListener("click", resetForm);
