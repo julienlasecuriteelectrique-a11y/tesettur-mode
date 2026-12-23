@@ -359,11 +359,11 @@ function safeProductColor(value, fallback) {
 function renderProducts() {
   if (!productGrid) return;
 
-  const query = searchInput?.value.trim().toLocaleLowerCase("fr") ?? "";
+  const query = normalizeText(searchInput?.value.trim() ?? "");
   let visibleProducts = products.filter((product) => {
     const matchesCategory = activeFilter === "Tout"
       || (activeFilter === "Favoris" ? favorites.has(product.id) : product.category === activeFilter);
-    const matchesSearch = `${product.name} ${product.category}`.toLocaleLowerCase("fr").includes(query);
+    const matchesSearch = normalizeText(`${product.name} ${product.category}`).includes(query);
     return matchesCategory && matchesSearch;
   });
 
@@ -471,7 +471,7 @@ function renderCart() {
   if (cartCount) cartCount.textContent = quantity;
   if (drawerCount) drawerCount.textContent = `(${quantity})`;
   if (cartSubtotal) cartSubtotal.textContent = euro(subtotal);
-  if (checkoutButton) checkoutButton.disabled = quantity === 0;
+  if (checkoutButton) checkoutButton.disabled = true;
   cartEmpty.hidden = quantity !== 0;
   cartItems.hidden = quantity === 0;
   cartItems.innerHTML = entries.map(([key, count]) => {
@@ -757,30 +757,30 @@ function showToast(message) {
   toastTimer = window.setTimeout(() => toast.classList.remove("visible"), 2200);
 }
 
-function normalizeChatText(text) {
+function normalizeText(text) {
   return text.toLocaleLowerCase("fr").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
 function getChatReply(topic) {
-  const normalizedTopic = normalizeChatText(topic);
+  const normalizedTopic = normalizeText(topic);
 
   if (/suivi|colis|transporteur|numero/.test(normalizedTopic)) {
     return "Dans la rubrique « Suivi colis », choisissez votre transporteur et saisissez le numéro reçu par e-mail ou SMS. Le site du transporteur s’ouvrira pour afficher le suivi.";
   }
   if (/livraison|relais|domicile|portail|etage/.test(normalizedTopic)) {
-    return "À l’étape Livraison, choisissez domicile ou point relais. Les frais, délais et disponibilité du relais restent à confirmer avant le paiement.";
+    return "Les commandes en ligne ne sont pas encore disponibles. Les modes, frais et délais de livraison restent à confirmer auprès de la boutique.";
   }
   if (/taille|mensuration|mesure/.test(normalizedTopic)) {
     return "Vous pouvez choisir une taille sur la fiche produit. Le tableau de mensurations de la boutique est en préparation ; contactez-nous pour un conseil précis.";
   }
   if (/paiement|payer|carte|stripe/.test(normalizedTopic)) {
-    return "Le parcours de commande est disponible, mais le paiement en ligne n’est pas encore activé. Stripe sera connecté ultérieurement ; aucun montant n’est débité pour le moment.";
+    return "Les commandes et le paiement en ligne ne sont pas encore disponibles. Aucun montant ne peut être débité sur le site pour le moment.";
   }
   if (/favori|coeur|aime/.test(normalizedTopic)) {
     return "Touchez le cœur sur un article pour l’ajouter aux favoris, puis choisissez « Favoris » dans les filtres de la collection.";
   }
   if (/commande|panier|acheter/.test(normalizedTopic)) {
-    return "Ajoutez l’article au panier, choisissez sa taille si nécessaire, puis passez à la commande. Le parcours s’arrête avant le paiement tant que Stripe n’est pas configuré.";
+    return "Vous pouvez préparer un panier, mais les commandes en ligne ne sont pas encore disponibles. Contactez la boutique pour vérifier la disponibilité d’un article.";
   }
   if (/contact|adresse|telephone|boutique|parler/.test(normalizedTopic)) {
     return "La boutique est au 4 Rue d’Avéjan, 30100 Alès. Téléphone : 07 68 03 20 93 ou 07 45 65 65 72. E-mail : contact.tesetturmode@gmail.com.";
@@ -809,24 +809,32 @@ function setChatOpen(open) {
 }
 
 function setCartOpen(open) {
+  const returnFocus = !open && cartDrawer.contains(document.activeElement);
   if (open) {
     trackingDrawer.classList.remove("open");
     trackingDrawer.setAttribute("aria-hidden", "true");
+    trackingDrawer.inert = true;
   }
   cartDrawer.classList.toggle("open", open);
   cartDrawer.setAttribute("aria-hidden", String(!open));
+  cartDrawer.inert = !open;
+  document.querySelector("#open-cart").setAttribute("aria-expanded", String(open));
   cartBackdrop.hidden = !open;
   document.body.classList.toggle("cart-open", open);
   if (open) document.querySelector("#close-cart").focus();
+  else if (returnFocus) document.querySelector("#open-cart").focus();
 }
 
 function setTrackingOpen(open) {
   if (open) {
     cartDrawer.classList.remove("open");
     cartDrawer.setAttribute("aria-hidden", "true");
+    cartDrawer.inert = true;
+    document.querySelector("#open-cart").setAttribute("aria-expanded", "false");
   }
   trackingDrawer.classList.toggle("open", open);
   trackingDrawer.setAttribute("aria-hidden", String(!open));
+  trackingDrawer.inert = !open;
   cartBackdrop.hidden = !open;
   document.body.classList.toggle("cart-open", open);
   if (open) document.querySelector("#tracking-number").focus();
@@ -1065,9 +1073,7 @@ document.querySelector("#tracking-form").addEventListener("submit", async (event
 });
 
 document.querySelector("#checkout-button").addEventListener("click", () => {
-  if (cart.size === 0) return;
-  setCheckoutStage(1);
-  checkoutDialog.showModal();
+  showToast("Les commandes en ligne ne sont pas encore disponibles.");
 });
 document.querySelector("#close-checkout").addEventListener("click", () => checkoutDialog.close());
 checkoutDialog.addEventListener("close", () => {

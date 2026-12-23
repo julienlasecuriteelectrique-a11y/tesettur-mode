@@ -6,10 +6,10 @@
     <meta name="theme-color" content="#f8f6f1">
     <meta name="description" content="Découvrez une sélection de vêtements modestes et élégants pour femme.">
     <title>Tesettür Mode — La modestie, avec allure</title>
-    <link rel="stylesheet" href="style.css?v=selection-1">
+    <link rel="stylesheet" href="style.css?v=cart-search-1">
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script defer src="supabase-config.js"></script>
-    <script defer src="app.js?v=admin-1"></script>
+    <script defer src="app.js?v=cart-search-1"></script>
   </head>
   <body>
     <div class="announcement"><span>Une mode pensée pour durer</span><span>Retrouvez-nous au cœur d’Alès</span></div>
@@ -25,6 +25,9 @@
         <button class="nav-link-button" id="open-account" type="button">Compte</button>
         <button class="nav-link-button" id="open-tracking" type="button">Suivi commande</button>
       </nav>
+      <div class="header-tools">
+        <button class="cart-trigger" id="open-cart" type="button" aria-controls="cart-drawer" aria-expanded="false">Panier <span class="cart-count" id="cart-count">0</span></button>
+      </div>
     </header>
 
     <main id="top">
@@ -68,6 +71,11 @@
           <div><p class="eyebrow">LA SÉLECTION DU MOMENT</p><h2 id="collection-title">À porter, à aimer</h2></div>
           <p class="section-aside">Des coupes faciles à vivre,<br>des détails qui font la différence.</p>
         </div>
+        <label class="search collection-search" for="search-input">
+          <span aria-hidden="true">⌕</span>
+          <span class="sr-only">Rechercher dans les articles filtrés</span>
+          <input id="search-input" type="search" placeholder="Rechercher un article" autocomplete="off" aria-controls="product-grid">
+        </label>
         <div class="filter-list" role="group" aria-label="Filtrer les produits">
           <button class="filter-button is-active" type="button" data-filter="Tout" aria-pressed="true">Sélection</button>
           <button class="filter-button" type="button" data-filter="Favoris" aria-pressed="false">Favoris</button>
@@ -191,7 +199,7 @@
       </div>
     </dialog>
 
-    <aside class="cart-drawer tracking-drawer" id="tracking-drawer" aria-labelledby="tracking-title" aria-hidden="true">
+    <aside class="cart-drawer tracking-drawer" id="tracking-drawer" aria-labelledby="tracking-title" aria-hidden="true" inert>
       <div class="cart-heading">
         <h2 id="tracking-title">Suivre mon colis</h2>
         <button class="close-cart" id="close-tracking" type="button" aria-label="Fermer le suivi colis">×</button>
@@ -214,7 +222,7 @@
     </aside>
 
     <div class="cart-backdrop" id="cart-backdrop" hidden></div>
-    <aside class="cart-drawer" id="cart-drawer" aria-labelledby="cart-title" aria-hidden="true">
+    <aside class="cart-drawer" id="cart-drawer" aria-labelledby="cart-title" aria-hidden="true" inert>
       <div class="cart-heading">
         <h2 id="cart-title">Votre panier <span id="drawer-count">(0)</span></h2>
         <button class="close-cart" id="close-cart" type="button" aria-label="Fermer le panier">×</button>
@@ -223,9 +231,9 @@
       <div class="cart-empty" id="cart-empty">Votre panier est encore vide.<br><a href="#collection" id="continue-shopping">Découvrir la collection</a></div>
       <div class="cart-bottom">
         <div class="subtotal"><span>Sous-total</span><strong id="cart-subtotal">0,00 €</strong></div>
-        <p>Frais de livraison calculés à l’étape suivante.</p>
+        <p>Frais de livraison à confirmer auprès de la boutique.</p>
         <button class="button button-dark checkout-button" id="checkout-button" type="button" disabled>Passer à la commande <span aria-hidden="true">→</span></button>
-        <p class="checkout-note" id="checkout-note" aria-live="polite">Coordonnées et livraison avant l’étape de paiement.</p>
+        <p class="checkout-note" id="checkout-note" aria-live="polite">Les commandes en ligne ne sont pas encore disponibles. Contactez la boutique pour connaître les disponibilités.</p>
       </div>
     </aside>
 
