@@ -295,6 +295,7 @@ const favorites = new Set();
 const productGrid = document.querySelector("#product-grid");
 const searchInput = document.querySelector("#search-input");
 const emptyResults = document.querySelector("#empty-results");
+const catalogUpdateStatus = document.querySelector("#catalog-update-status");
 const collectionMore = document.querySelector("#collection-more");
 const productCount = document.querySelector("#product-count");
 const showMoreProducts = document.querySelector("#show-more-products");
@@ -326,6 +327,9 @@ let imageSwipeStart = null;
 let guideTab = "measurements";
 let checkoutStage = 1;
 let catalogStatus = "";
+let catalogClient = null;
+let catalogLoaded = false;
+let catalogLoading = false;
 
 const euro = (amount) => new Intl.NumberFormat("fr-FR", {
   style: "currency",
@@ -455,12 +459,20 @@ function renderRecommendations(product) {
   `).join("");
 }
 
+function cartProductFor(key) {
+  const [id, color, size] = key.split("|");
+  const product = products.find((item) => String(item.id) === id);
+  if (!product) return null;
+  const sizes = product.sizes?.length ? product.sizes : (product.sizes || oneSizeCategories.has(product.category) ? ["Taille unique"] : clothingSizes);
+  const validColor = product.colors?.length ? product.colors.some((variant) => variant.id === color) : color === "";
+  return sizes.includes(size) && validColor ? product : null;
+}
+
 function renderCart() {
   const entries = [...cart.entries()];
   const quantity = entries.reduce((total, [, count]) => total + count, 0);
   const subtotal = entries.reduce((total, [key, count]) => {
-    const productId = Number(key.split("|")[0]);
-    const product = products.find((item) => item.id === productId);
+    const product = cartProductFor(key);
     return total + (product ? product.price * count : 0);
   }, 0);
 
@@ -475,9 +487,15 @@ function renderCart() {
   cartEmpty.hidden = quantity !== 0;
   cartItems.hidden = quantity === 0;
   cartItems.innerHTML = entries.map(([key, count]) => {
-    const [productId, colorId, size] = key.split("|");
-    const product = products.find((item) => item.id === Number(productId));
-    if (!product) return "";
+    const [, colorId, size] = key.split("|");
+    const product = cartProductFor(key);
+    if (!product) return `
+      <article class="cart-row">
+        <div></div>
+        <div><h3 class="cart-product-name">Article indisponible</h3><p class="cart-product-size">Cet article ou cette option n’est plus disponible. Quantité : ${count}.</p></div>
+        <button class="remove-item" type="button" data-remove="${escapeHtml(key)}" aria-label="Supprimer l’article indisponible">×</button>
+      </article>
+    `;
     const selectedVariant = product.colors?.find((variant) => variant.id === colorId);
     const colorDescription = selectedVariant ? `<p class="cart-product-size">Couleur : ${escapeHtml(selectedVariant.name)}</p>` : "";
     const sizeDescription = size === "Taille unique" ? "" : `<p class="cart-product-size">Taille : ${escapeHtml(size)}</p>`;
@@ -545,16 +563,12 @@ function restoreCart() {
     }
     const [key, count] = entry;
     const parts = key.split("|");
-    const [id, color, size] = parts;
-    const product = products.find((item) => String(item.id) === id);
-    const sizes = product?.sizes?.length ? product.sizes : (product?.sizes || oneSizeCategories.has(product?.category) ? ["Taille unique"] : clothingSizes);
-    const validColor = product?.colors?.length
-      ? product.colors.some((variant) => variant.id === color)
-      : color === "";
-    if (parts.length !== 3 || !product || !sizes.includes(size) || !validColor || cart.has(key)) {
+    const [id, , size] = parts;
+    if (parts.length !== 3 || !/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id)) || !size || cart.has(key)) {
       invalidEntry = true;
       return;
     }
+    if (!cartProductFor(key)) invalidEntry = true;
     cart.set(key, count);
   });
   if (invalidEntry) showToast("Certains articles enregistrés ne sont plus disponibles dans le catalogue.");
@@ -1119,20 +1133,20 @@ document.querySelector("#year").textContent = new Date().getFullYear();
 
 async function loadSupabaseCatalog() {
   const config = window.STORE_SUPABASE_CONFIG;
-  if (!config?.catalogEnabled) return;
   if (!window.supabase?.createClient || !config.url || !config.publishableKey) {
     throw new Error("La connexion Supabase n’est pas configurée.");
   }
 
-  const client = window.supabase.createClient(config.url, config.publishableKey);
-  const { data, error } = await client.from("products")
+  if (!catalogClient) catalogClient = window.supabase.createClient(config.url, config.publishableKey);
+  const { data, error } = await catalogClient.from("products")
     .select("id,name,category,price,sizes,images,description,image_fit,label,color,background,skin,stock_preview")
     .eq("is_published", true)
+    .order("created_at", { ascending: false })
     .order("id");
   if (error) throw error;
   if (!Array.isArray(data)) throw new Error("La réponse du catalogue est invalide.");
 
-  const onlineProducts = data.map((row) => {
+  return data.map((row) => {
     const id = Number(row.id);
     if (!Number.isSafeInteger(id)) throw new Error("Un identifiant d’article est invalide.");
     const images = Array.isArray(row.images) ? row.images.filter((image) => safeProductImage(image)) : [];
@@ -1153,29 +1167,79 @@ async function loadSupabaseCatalog() {
       description: row.description
     };
   });
+}
 
-  products.splice(0, products.length, ...onlineProducts);
+function catalogInteractionInProgress() {
+  return productDetail.open || sizeGuideDialog.open || checkoutDialog.open || cartDrawer.classList.contains("open");
+}
+
+async function refreshCatalog(initial = false) {
+  if (catalogLoading || (!initial && (document.hidden || catalogInteractionInProgress()))) return;
+  catalogLoading = true;
+  try {
+    const updatedProducts = await loadSupabaseCatalog();
+    if (!initial && (document.hidden || catalogInteractionInProgress())) return;
+    const firstLoad = !catalogLoaded;
+    const changed = firstLoad || JSON.stringify(products) !== JSON.stringify(updatedProducts);
+    if (changed) {
+      const activeButton = productGrid.contains(document.activeElement) ? document.activeElement : null;
+      const focusedProduct = activeButton?.getAttribute("data-product");
+      const focusedFavorite = activeButton?.getAttribute("data-favorite");
+      const focusedClass = activeButton?.className;
+      products.splice(0, products.length, ...updatedProducts);
+      if (firstLoad) {
+        readFavorites().forEach((id) => favorites.add(id));
+        restoreCart();
+      }
+      catalogLoaded = true;
+      catalogStatus = "";
+      renderProducts();
+      renderCart();
+      if (activeButton) {
+        const replacement = [...productGrid.querySelectorAll("button")].find((button) =>
+          button.className === focusedClass
+          && button.getAttribute("data-product") === focusedProduct
+          && button.getAttribute("data-favorite") === focusedFavorite
+        );
+        (replacement ?? searchInput).focus({ preventScroll: true });
+      }
+    }
+    catalogUpdateStatus.hidden = true;
+    catalogUpdateStatus.textContent = "";
+  } catch (error) {
+    console.error("Le catalogue Supabase n’a pas pu être actualisé.", error);
+    if (!catalogLoaded) {
+      catalogStatus = "Le catalogue est indisponible. Une nouvelle tentative sera effectuée automatiquement.";
+      renderProducts();
+    } else {
+      catalogUpdateStatus.textContent = "Impossible d’actualiser le catalogue. La dernière version chargée reste affichée ; une nouvelle tentative sera effectuée automatiquement.";
+      catalogUpdateStatus.hidden = false;
+    }
+  } finally {
+    catalogLoading = false;
+  }
 }
 
 async function initializeCatalog() {
-  const onlineCatalog = Boolean(window.STORE_SUPABASE_CONFIG?.catalogEnabled);
-  if (onlineCatalog) {
-    products.length = 0;
-    catalogStatus = "Chargement du catalogue…";
-    renderProducts();
-    renderCart();
-  }
-  try {
-    await loadSupabaseCatalog();
-    catalogStatus = "";
+  if (!window.STORE_SUPABASE_CONFIG?.catalogEnabled) {
     readFavorites().forEach((id) => favorites.add(id));
     restoreCart();
-  } catch (error) {
-    console.error("Le catalogue Supabase n’a pas pu être chargé.", error);
-    catalogStatus = "Le catalogue est indisponible. Veuillez réessayer plus tard.";
+    renderProducts();
+    renderCart();
+    return;
   }
+  products.length = 0;
+  catalogStatus = "Chargement du catalogue…";
   renderProducts();
   renderCart();
+  await refreshCatalog(true);
 }
 
 initializeCatalog();
+if (window.STORE_SUPABASE_CONFIG?.catalogEnabled) {
+  window.setInterval(() => void refreshCatalog(), 15000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) void refreshCatalog();
+  });
+  window.addEventListener("focus", () => void refreshCatalog());
+}

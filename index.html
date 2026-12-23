@@ -6,10 +6,10 @@
     <meta name="theme-color" content="#f8f6f1">
     <meta name="description" content="Découvrez une sélection de vêtements modestes et élégants pour femme.">
     <title>Tesettür Mode — La modestie, avec allure</title>
-    <link rel="stylesheet" href="style.css?v=cart-search-1">
+    <link rel="stylesheet" href="style.css?v=catalog-refresh-1">
     <script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script defer src="supabase-config.js?v=account-gated-1"></script>
-    <script defer src="app.js?v=account-gated-1"></script>
+    <script defer src="app.js?v=catalog-refresh-1"></script>
   </head>
   <body>
     <div class="announcement"><span>Une mode pensée pour durer</span><span>Retrouvez-nous au cœur d’Alès</span></div>
@@ -84,6 +84,7 @@
           <button class="filter-button" type="button" data-filter="Pantalons" aria-pressed="false">Pantalons</button>
           <button class="filter-button" type="button" data-filter="Accessoires" aria-pressed="false">Accessoires</button>
         </div>
+        <p class="catalog-update-status" id="catalog-update-status" role="status" hidden></p>
         <div class="product-grid" id="product-grid"></div>
         <div class="collection-more" id="collection-more" hidden>
           <p id="product-count" aria-live="polite"></p>
