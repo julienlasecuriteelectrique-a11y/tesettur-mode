@@ -4,5 +4,5 @@ window.STORE_SUPABASE_CONFIG = {
   catalogEnabled: true,
   ordersEnabled: false,
   inventoryEnabled: true,
-  customerAccountsEnabled: false
+  customerAccountsEnabled: true
 };
