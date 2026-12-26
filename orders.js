@@ -5,7 +5,7 @@ window.StoreOrders = (() => {
     preparing: "En préparation",
     shipped: "Expédiée"
   };
-  const fields = "id,customer_id,customer_email,recipient_name,phone,delivery_address,subtotal,shipping_total,total,paid_at,status,tracking_carrier,tracking_number,created_at,updated_at,order_items(product_name,size,color,quantity,unit_price)";
+  const fields = "id,customer_id,customer_email,recipient_name,phone,delivery_address,delivery_method,pickup_carrier,pickup_location_id,subtotal,shipping_total,total,paid_at,status,tracking_carrier,tracking_number,created_at,updated_at,order_items(product_name,size,color,quantity,unit_price)";
 
   function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, (character) => ({
@@ -52,9 +52,17 @@ window.StoreOrders = (() => {
     const options = Object.entries(statuses).map(([value, label]) =>
       `<option value="${value}"${value === order.status ? " selected" : ""}>${escapeHtml(label)}</option>`
     ).join("");
+    if (!["home", "pickup"].includes(order.delivery_method)) throw new Error("Un mode de livraison est inconnu.");
+    if (order.delivery_method === "pickup" && (!order.pickup_carrier || !order.pickup_location_id)) {
+      throw new Error("Les informations du point relais sont indisponibles.");
+    }
+    const delivery = order.delivery_method === "pickup"
+      ? `Point relais · ${escapeHtml(order.pickup_carrier)} · ${escapeHtml(order.pickup_location_id)}`
+      : "À domicile";
     return `<article class="order-card">
       ${summary(order)}
       <p><strong>Livraison :</strong> ${escapeHtml(order.recipient_name)} · ${escapeHtml(order.customer_email)} · ${escapeHtml(order.phone)}</p>
+      <p>${delivery}</p>
       <p>${escapeHtml(order.delivery_address)}</p>
       <form data-order-id="${escapeHtml(order.id)}">
         <label>Statut<select name="status">${options}</select></label>
