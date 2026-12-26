@@ -510,6 +510,9 @@ h2 { margin: 0; font-size: 42px; line-height: 1.12; }
 .newsletter input { flex: 1; min-width: 0; padding: 12px 4px; border: 0; outline: 0; background: transparent; color: white; font-size: 11px; }
 .newsletter input::placeholder { color: #d3c4bd; }
 .newsletter button { border: 0; background: transparent; color: white; cursor: pointer; font-size: 10px; }
+.newsletter .whatsapp-link { border: 1px solid #fffaf4; background: #fffaf4; color: var(--wine-dark); }
+.newsletter .whatsapp-link:hover { background: transparent; color: #fffaf4; }
+.newsletter .whatsapp-privacy { max-width: 430px; margin: 14px auto 0; color: #e0d4cc; }
 .form-message { min-height: 16px; margin: 10px 0 0; color: #f0d7cf; font-size: 10px; }
 
 .site-footer { padding: 35px 6vw 18px; background: #252724; color: #f7f4ed; }
